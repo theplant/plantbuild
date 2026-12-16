@@ -3,6 +3,10 @@
 # Run the test cases with jsonnet against ./jsonnetlib, with the same
 # arguments that entry.sh gives in the plantbuild image. Put jsonnet on
 # PATH first.
+#
+# k8s-new.jsonnet imports libraries from jsonnetlib/vendor. Run
+# `jb install` in jsonnetlib first to fill it. A project that vendors
+# jsonnetlib with jsonnet-bundler finds these libraries the same way.
 
 if ! command -v jsonnet >/dev/null; then
     echo "jsonnet not found, install it from https://github.com/google/go-jsonnet/releases"
@@ -21,7 +25,7 @@ show() {
         *) return 1 ;;
         esac
     done
-    jsonnet -J jsonnetlib -V VERSION="$version" "$file"
+    jsonnet -J jsonnetlib -J jsonnetlib/vendor -V VERSION="$version" "$file"
 }
 
 fail() {

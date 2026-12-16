@@ -14,6 +14,8 @@ env:
   # Keep this version the same as JSONNET_VERSION in the Dockerfile, so
   # that the tests use the jsonnet of the image.
   JSONNET_VERSION: 0.22.0
+  # Keep this version the same as JB_VERSION in plantbuild.
+  JB_VERSION: v0.6.0
 
 jobs:
   test:
@@ -24,6 +26,12 @@ jobs:
       - run: |
           curl -fsSL "https://github.com/google/go-jsonnet/releases/download/v${JSONNET_VERSION}/go-jsonnet_${JSONNET_VERSION}_linux_amd64.tar.gz" |
             tar -xz -C "$RUNNER_TEMP" jsonnet
+          curl -fsSL -o "$RUNNER_TEMP/jb" "https://github.com/jsonnet-bundler/jsonnet-bundler/releases/download/${JB_VERSION}/jb-linux-amd64"
+          chmod +x "$RUNNER_TEMP/jb"
           echo "$RUNNER_TEMP" >>"$GITHUB_PATH"
+
+      # k8s-new.jsonnet needs the libraries in jsonnetlib/vendor.
+      - run: jb install
+        working-directory: jsonnetlib
 
       - run: ./test.sh
