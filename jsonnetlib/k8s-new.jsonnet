@@ -375,6 +375,44 @@ local k = import 'k.libsonnet';
        else
          xff.withNumTrustedHops(trustedHops)),
 
+  // Set X-Real-IP to the client IP on each request that an HTTPRoute sends to
+  // a backend. The filter replaces the value that a client sends, so a backend
+  // can trust the header. The header is correct only when Envoy finds the
+  // client IP correctly, so read cf_ip_detection_for for a gateway that is
+  // behind CloudFront.
+  //
+  // object is an HTTPRoute or a list of objects, for example all.jsonnet. Give
+  // the complete list, so that a new route also gets the header. Objects of
+  // other kinds do not change. A rule with no backendRefs, for example a
+  // redirect, does not change.
+  with_real_ip(object)::
+    local header = { name: 'X-Real-IP', value: '%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%' };
+    local isHeader(h) = std.asciiLower(h.name) == 'x-real-ip';
+    local isModifier(f) = f.type == 'RequestHeaderModifier';
+    // The Gateway API permits only one RequestHeaderModifier in a rule, so
+    // merge the header into a filter that exists. Remove the header from the
+    // other actions, because it must be in only one of them.
+    local merge(f) = f {
+      requestHeaderModifier+:
+        local m = f.requestHeaderModifier;
+        { set: [h for h in std.get(m, 'set', []) if !isHeader(h)] + [header] }
+        + (if std.objectHas(m, 'add') then { add: [h for h in m.add if !isHeader(h)] } else {})
+        + (if std.objectHas(m, 'remove') then { remove: [n for n in m.remove if std.asciiLower(n) != 'x-real-ip'] } else {}),
+    };
+    local withFilter(rule) =
+      local filters = std.get(rule, 'filters', []);
+      if std.length(std.get(rule, 'backendRefs', [])) == 0 then rule
+      else if std.length(std.filter(isModifier, filters)) > 0 then
+        rule { filters: [if isModifier(f) then merge(f) else f for f in filters] }
+      else
+        rule { filters: [{ type: 'RequestHeaderModifier', requestHeaderModifier: { set: [header] } }] + filters };
+    if std.get(object, 'kind') == 'HTTPRoute' then
+      object { spec+: { rules: [withFilter(r) for r in std.get(object.spec, 'rules', [])] } }
+    else if std.isArray(std.get(object, 'items')) then
+      object { items: [root.with_real_ip(o) for o in object.items] }
+    else
+      object,
+
   gateway_resources(
     namespace='default',
     name,
