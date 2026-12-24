@@ -256,5 +256,38 @@
 				"expected": "false"
 			}
 		]
+	},
+	{
+		"show_args": "./example/k8s/tests/test_with_real_ip.jsonnet",
+		"asserts": [
+			{
+				"jq_path": ".items[] | select(.kind == \"HTTPRoute\") | .spec.rules[0].filters | length",
+				"expected": "1"
+			},
+			{
+				"jq_path": ".items[] | select(.kind == \"HTTPRoute\") | .spec.rules[0].filters[0].requestHeaderModifier.set == [{\"name\": \"X-Real-IP\", \"value\": \"%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%\"}]",
+				"expected": "true"
+			},
+			{
+				"jq_path": ".items[] | select(.kind == \"HTTPRoute\") | .spec.rules[1].filters | map(.type) | join(\",\")",
+				"expected": "RequestHeaderModifier,ResponseHeaderModifier"
+			},
+			{
+				"jq_path": ".items[] | select(.kind == \"HTTPRoute\") | .spec.rules[1].filters[0].requestHeaderModifier.set | map(.name) | join(\",\")",
+				"expected": "X-Test,X-Real-IP"
+			},
+			{
+				"jq_path": ".items[] | select(.kind == \"HTTPRoute\") | .spec.rules[1].filters[0].requestHeaderModifier | (.add + .remove) | length",
+				"expected": "0"
+			},
+			{
+				"jq_path": ".items[] | select(.kind == \"HTTPRoute\") | .spec.rules[2].filters | map(.type) | join(\",\")",
+				"expected": "RequestRedirect"
+			},
+			{
+				"jq_path": ".items[] | select(.kind == \"Service\") | .spec | has(\"rules\")",
+				"expected": "false"
+			}
+		]
 	}
 ]
